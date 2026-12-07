@@ -258,10 +258,15 @@ function recortarProducto(img, quitar = false) {
   for (let i = 3; i < d.length; i += 4 * 37) if (d[i] < 250) transparentes++;
   if (transparentes > (w * h / 37) * 0.02) return c;
 
-  const r0 = d[0], g0 = d[1], b0 = d[2];
+  // Colores de fondo: las 4 esquinas (pared y piso pueden ser de tonos distintos)
+  const esquinas = [0, w - 1, (h - 1) * w, h * w - 1].map((p) => [d[p * 4], d[p * 4 + 1], d[p * 4 + 2]]);
+  // También cuenta como fondo el blanco/gris claro y poco saturado (reflejos del piso); solo se borra si está conectado al borde
   const esFondo = (p) => {
     const i = p * 4;
-    return Math.abs(d[i] - r0) + Math.abs(d[i + 1] - g0) + Math.abs(d[i + 2] - b0) < 40;
+    const r = d[i], g = d[i + 1], b = d[i + 2];
+    if (esquinas.some(([r0, g0, b0]) => Math.abs(r - r0) + Math.abs(g - g0) + Math.abs(b - b0) < 40)) return true;
+    const mn = Math.min(r, g, b), mx = Math.max(r, g, b);
+    return mn > 200 && mx - mn < 25;
   };
   // Solo quita el fondo si el borde de la foto es casi todo de un mismo color; si no, la foto se usa tal cual
   let bordeFondo = 0, bordeTotal = 0;

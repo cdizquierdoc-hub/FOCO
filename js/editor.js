@@ -2,14 +2,23 @@
    Editor tipo Canva: seleccionar, mover, cambiar tamaño y rotar desde cada esquina,
    editar texto con doble clic, insertar imágenes y fotos de producto, ordenar capas y deshacer
    ========================================================================== */
-const editor = { slides: [], actual: 0, selId: null, historial: [], modo: null, capasAbierto: false };
+const editor = { slides: [], actual: 0, selId: null, extra: [], marquee: null, historial: [], modo: null, capasAbierto: false };
 const ESQUINAS = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; // superior izq., superior der., inferior der., inferior izq.
 const RADIO_MANIJA = 26;
 
 function slideActual() { return editor.slides[editor.actual]; }
-function seleccionado() {
+// Selección: selId es el último elemento tocado; extra son los demás seleccionados (shift + clic o recuadro)
+function seleccionar(id) { editor.selId = id; editor.extra = []; }
+function seleccionados() {
   const s = slideActual();
-  return (s && s.elementos.find((e) => e.id === editor.selId)) || null;
+  if (!s) return [];
+  const ids = [editor.selId, ...editor.extra];
+  return s.elementos.filter((e) => ids.includes(e.id));
+}
+// Manijas de esquina y rotación solo cuando hay un único elemento seleccionado
+function seleccionado() {
+  const l = seleccionados();
+  return l.length === 1 ? l[0] : null;
 }
 
 /* ---------- Geometría con rotación (la rotación es alrededor del centro del elemento) ---------- */
@@ -47,7 +56,7 @@ function deshacer() {
   const previo = editor.historial.pop();
   if (!previo) return;
   editor.slides = previo;
-  editor.selId = null;
+  seleccionar(null);
   refrescarTodo();
 }
 function refrescarTodo() {
@@ -62,8 +71,34 @@ function redibujarLienzo() {
   if (lz.width !== d.w || lz.height !== d.h) { lz.width = d.w; lz.height = d.h; }
   const ctx = lz.getContext("2d");
   pintarSlide(ctx, s);
-  const e = seleccionado();
+  const lista = seleccionados(), e = seleccionado();
   if (e) dibujarMarco(ctx, e);
+  else lista.forEach((x) => dibujarContorno(ctx, x));
+  if (editor.marquee) {
+    const r = rectanguloMarquee();
+    ctx.save();
+    ctx.setLineDash([10, 8]); ctx.lineWidth = 3; ctx.strokeStyle = MARINO;
+    ctx.fillStyle = "rgba(40,80,140,0.08)";
+    ctx.fillRect(r.x, r.y, r.w, r.h); ctx.strokeRect(r.x, r.y, r.w, r.h);
+    ctx.restore();
+  }
+}
+
+/* Contorno simple para elementos seleccionados cuando hay varios a la vez */
+function dibujarContorno(ctx, e) {
+  const c = centroE(e);
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  ctx.rotate((e.rot || 0) * Math.PI / 180);
+  ctx.setLineDash([14, 8]); ctx.lineWidth = 4; ctx.strokeStyle = MARINO;
+  ctx.strokeRect(-e.w / 2 - 6, -e.h / 2 - 6, e.w + 12, e.h + 12);
+  ctx.restore();
+}
+
+/* Rectángulo del recuadro de selección, normalizado (ancho y alto positivos) */
+function rectanguloMarquee() {
+  const m = editor.marquee;
+  return { x: Math.min(m.x0, m.x1), y: Math.min(m.y0, m.y1), w: Math.abs(m.x1 - m.x0), h: Math.abs(m.y1 - m.y0) };
 }
 
 /* Marco de selección con manijas en las 4 esquinas y una manija de rotación arriba */
@@ -101,7 +136,7 @@ function renderMiniaturas() {
     const t = document.createElement("div");
     t.textContent = `${i + 1}. ${s.nombre}`;
     b.appendChild(t);
-    b.onclick = () => { editor.actual = i; editor.selId = null; refrescarTodo(); };
+    b.onclick = () => { editor.actual = i; seleccionar(null); refrescarTodo(); };
     cont.appendChild(b);
   });
 }
@@ -123,7 +158,7 @@ function agregarFotoProducto(foto) {
   const i = s.fotos.length - 1, h = 900, w = h * foto.width / foto.height;
   const p = elem("producto", { foto: i, x: W / 2 - w / 2, y: H - 80 - h, w, h, sombra: true });
   s.elementos.push(p);
-  editor.selId = p.id;
+  seleccionar(p.id);
 }
 
 /* ---------- Edición de texto con doble clic (caja encima del lienzo) ---------- */
@@ -222,12 +257,12 @@ function renderPropiedades() {
     boton("+ Agregar texto", () => {
       guardar();
       const t = txt({ texto: "Nuevo texto", x: 300, y: 300, w: 700, tam: 60, peso: 800, color: AZUL });
-      s.elementos.push(t); editor.selId = t.id; refrescarTodo();
+      s.elementos.push(t); seleccionar(t.id); refrescarTodo();
     });
     botonArchivo("+ Insertar imagen", (img) => {
       const w = 700, h = w * (img.naturalHeight || img.height) / (img.naturalWidth || img.width);
       const el = imagenEl(img, { x: (W - w) / 2, y: (H - h) / 2, w, h });
-      s.elementos.push(el); editor.selId = el.id;
+      s.elementos.push(el); seleccionar(el.id);
     });
     const quitarNueva = document.createElement("input");
     quitarNueva.type = "checkbox";
@@ -242,7 +277,7 @@ function renderPropiedades() {
     boton("+ Agregar foto de producto existente", () => {
       guardar();
       const p = productoEl(0, 600, 960, 900);
-      s.elementos.push(p); editor.selId = p.id; refrescarTodo();
+      s.elementos.push(p); seleccionar(p.id); refrescarTodo();
     });
     const ayuda = document.createElement("p");
     ayuda.className = "ayuda";
@@ -339,9 +374,9 @@ function panelCapas(s, agregar) {
   s.elementos.slice().reverse().forEach((el) => {
     const li = document.createElement("li");
     li.draggable = true;
-    li.className = (el.id === editor.selId ? "act" : "");
+    li.className = (el.id === editor.selId || editor.extra.includes(el.id) ? "act" : "");
     li.textContent = etiquetaCapa(el);
-    li.addEventListener("click", () => { editor.selId = el.id; refrescarTodo(); });
+    li.addEventListener("click", () => { seleccionar(el.id); refrescarTodo(); });
     li.addEventListener("dragstart", (ev) => { ev.dataTransfer.setData("text/plain", el.id); ev.dataTransfer.effectAllowed = "move"; li.classList.add("arr"); });
     li.addEventListener("dragend", () => li.classList.remove("arr"));
     li.addEventListener("dragover", (ev) => { ev.preventDefault(); ev.dataTransfer.dropEffect = "move"; li.classList.add("sobre"); });
@@ -356,7 +391,7 @@ function panelCapas(s, agregar) {
       a.splice(a.indexOf(origen), 1);
       // Se suelta justo encima de la capa destino
       a.splice(a.indexOf(el) + 1, 0, origen);
-      editor.selId = origen.id;
+      seleccionar(origen.id);
       refrescarTodo();
     });
     lista.appendChild(li);
@@ -370,11 +405,11 @@ function etiquetaTipo(e) {
 }
 
 function eliminarSeleccion() {
-  const s = slideActual(), e = seleccionado();
-  if (!e) return;
+  const s = slideActual(), lista = seleccionados();
+  if (!lista.length) return;
   guardar();
-  s.elementos = s.elementos.filter((x) => x !== e);
-  editor.selId = null;
+  s.elementos = s.elementos.filter((x) => !lista.includes(x));
+  seleccionar(null);
   refrescarTodo();
 }
 
@@ -406,10 +441,30 @@ function iniciarEditor() {
     }
     if (!modo) {
       const h = elementoEn(s, p.x, p.y);
-      editor.selId = h ? h.id : null;
-      if (h && !h.fondo) modo = { tipo: "mover", e: h, dx: p.x - h.x, dy: p.y - h.y };
+      if (h) {
+        const ids = [editor.selId, ...editor.extra].filter(Boolean);
+        if (ev.shiftKey) {
+          // Shift + clic agrega o quita el elemento de la selección; no mueve nada
+          const i = ids.indexOf(h.id);
+          if (i >= 0) ids.splice(i, 1); else ids.push(h.id);
+          editor.selId = ids[ids.length - 1] || null;
+          editor.extra = ids.slice(0, -1);
+        } else {
+          // Si el elemento ya estaba seleccionado con otros, se mueven todos juntos
+          if (!ids.includes(h.id)) seleccionar(h.id);
+          if (!h.fondo) {
+            const items = seleccionados().filter((x) => !x.fondo).map((x) => ({ e: x, dx: p.x - x.x, dy: p.y - x.y }));
+            modo = { tipo: "mover", items };
+          }
+        }
+      } else if (!ev.shiftKey) {
+        // Clic en zona vacía: deselecciona y arrastra un recuadro para seleccionar varios
+        seleccionar(null);
+        editor.marquee = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+        modo = { tipo: "marquee" };
+      }
     }
-    if (modo) { guardar(); editor.modo = modo; lienzo.setPointerCapture(ev.pointerId); }
+    if (modo) { if (modo.tipo !== "marquee") guardar(); editor.modo = modo; lienzo.setPointerCapture(ev.pointerId); }
     renderPropiedades();
     redibujarLienzo();
   });
@@ -417,10 +472,19 @@ function iniciarEditor() {
   lienzo.addEventListener("pointermove", (ev) => {
     const m = editor.modo;
     if (!m) return;
-    const p = coordsLienzo(ev), e = m.e;
+    const p = coordsLienzo(ev);
+    if (m.tipo === "marquee") {
+      editor.marquee.x1 = p.x; editor.marquee.y1 = p.y;
+      redibujarLienzo();
+      return;
+    }
     if (m.tipo === "mover") {
-      e.x = p.x - m.dx; e.y = p.y - m.dy;
-    } else if (m.tipo === "rot") {
+      for (const it of m.items) { it.e.x = p.x - it.dx; it.e.y = p.y - it.dy; }
+      redibujarLienzo();
+      return;
+    }
+    const e = m.e;
+    if (m.tipo === "rot") {
       const c = centroE(e);
       let g = Math.atan2(p.y - c.y, p.x - c.x) * 180 / Math.PI + 90;
       g = ((g + 180) % 360 + 360) % 360 - 180;
@@ -450,6 +514,23 @@ function iniciarEditor() {
 
   const terminar = () => {
     if (!editor.modo) return;
+    if (editor.modo.tipo === "marquee") {
+      // Selecciona todos los elementos cuyo centro cae dentro del recuadro
+      const r = rectanguloMarquee(), s = slideActual();
+      const dentro = s.elementos.filter((x) => {
+        if (x.fondo) return false;
+        const c = centroE(x);
+        return c.x >= r.x && c.x <= r.x + r.w && c.y >= r.y && c.y <= r.y + r.h;
+      });
+      if (r.w > 4 || r.h > 4) {
+        editor.selId = dentro.length ? dentro[dentro.length - 1].id : null;
+        editor.extra = dentro.slice(0, -1).map((x) => x.id);
+      }
+      editor.marquee = null;
+      editor.modo = null;
+      refrescarTodo();
+      return;
+    }
     editor.modo = null;
     renderMiniaturas();
     renderPropiedades();
@@ -459,22 +540,31 @@ function iniciarEditor() {
 
   lienzo.addEventListener("dblclick", (ev) => {
     const p = coordsLienzo(ev), h = elementoEn(slideActual(), p.x, p.y);
-    if (h && h.tipo === "texto") { editor.selId = h.id; editarTexto(h); }
+    if (h && h.tipo === "texto") { seleccionar(h.id); editarTexto(h); }
   });
 
   document.addEventListener("keydown", (ev) => {
     if (!$("secEditor") || $("secEditor").hidden) return;
     if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z") { ev.preventDefault(); deshacer(); return; }
-    const e = seleccionado();
-    if (!e) return;
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "a") {
+      // Ctrl + A selecciona todos los elementos de la lámina (menos el fondo)
+      ev.preventDefault();
+      const todos = slideActual().elementos.filter((x) => !x.fondo);
+      editor.selId = todos.length ? todos[todos.length - 1].id : null;
+      editor.extra = todos.slice(0, -1).map((x) => x.id);
+      refrescarTodo();
+      return;
+    }
+    const lista = seleccionados();
+    if (!lista.length) return;
     if (ev.key === "Delete" || ev.key === "Backspace") { ev.preventDefault(); eliminarSeleccion(); return; }
     const paso = ev.shiftKey ? 10 : 2;
     const mov = { ArrowLeft: [-paso, 0], ArrowRight: [paso, 0], ArrowUp: [0, -paso], ArrowDown: [0, paso] }[ev.key];
     if (mov) {
       ev.preventDefault();
       if (!ev.repeat) guardar();
-      e.x += mov[0]; e.y += mov[1];
+      for (const e of lista) { e.x += mov[0]; e.y += mov[1]; }
       redibujarLienzo();
     }
   });

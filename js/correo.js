@@ -370,7 +370,8 @@ async function alCambiarFotos() {
   fotosCorreo = [];
   for (let j = 0; j < archivos.length; j++) {
     try {
-      const canvas = recortarProducto(await archivoAImagen(archivos[j]));
+      // En el correo el fondo siempre se quita (si la foto no tiene fondo uniforme, se usa tal cual)
+      const canvas = recortarProducto(await archivoAImagen(archivos[j]), true);
       // Si hay exactamente una foto por producto, se reparten en orden; si no, quedan en el producto 1
       const producto = archivos.length === n ? j + 1 : 1;
       fotosCorreo.push({ nombre: archivos[j].name, canvas, miniatura: miniaturaCorreo(canvas), producto });

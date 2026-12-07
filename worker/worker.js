@@ -36,6 +36,7 @@ Lee el spec sheet y responde SOLO con un objeto JSON válido (sin texto extra, s
   "subtitulos_beneficios": ["2 frases que resumen las características 1 y 2 juntas y su beneficio para el cliente", "2 frases que resumen las características 3 y 4 juntas y su beneficio para el cliente"],
   "beneficios": [ { "titulo": "...", "corto": "de 10 a 14 palabras que explican brevemente qué es o qué hace la característica, por ejemplo: Luz de encendido y luz de listo que indican el estado del equipo.", "texto": "de 20 a 26 palabras en 2 o 3 frases muy técnicas: nombra el componente o tecnología concreta (compresor inverter, sensor, ciclo de refrigeración, tipo de placa, material), su medida o nivel si el spec sheet lo trae, y qué logra el cliente" } ],
 - Si una característica tiene varios modos o funciones (por ejemplo seco, vapor, rociado, vapor ráfaga), el "texto" va en viñetas, una línea por modo con el formato "• Nombre: para qué sirve, en pocas palabras". Explica siempre para qué sirve cada modo, sin frases largas, y sin el "20 a 26 palabras" en ese caso.
+- Si el título o la característica dice "Modos" o nombra varios modos (por ejemplo "Modos: Super congelación, Vacaciones, Bloqueo infantil"), el "texto" va en viñetas con una línea por cada modo nombrado, aunque el título ya los liste. Nunca resumas varios modos en un solo párrafo sin explicar cada uno.
   "datos_destacados": [ { "valor": "43 dB", "etiqueta": "Nivel de ruido" } ],
   "despacho": [ { "etiqueta": "...", "valor": "...", "icono": "..." } ]
 }
