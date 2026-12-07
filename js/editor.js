@@ -134,7 +134,10 @@ function renderMiniaturas() {
     const cv = document.createElement("canvas");
     const dm = dimsSlide(s);
     cv.width = 240; cv.height = Math.round(240 * dm.h / dm.w);
-    cv.getContext("2d").drawImage(lienzoDeSlide(s), 0, 0, 240, cv.height);
+    // Se dibuja directamente a tamaño de miniatura (sin crear un lienzo de tamaño completo)
+    const ctxM = cv.getContext("2d");
+    ctxM.setTransform(240 / dm.w, 0, 0, 240 / dm.w, 0, 0);
+    pintarSlide(ctxM, s);
     b.appendChild(cv);
     const t = document.createElement("div");
     t.textContent = `${i + 1}. ${s.nombre}`;

@@ -225,11 +225,21 @@ function cargarImagen(src) {
     img.src = src;
   });
 }
+// Las fotos de celular son muy grandes y hacen lento el dibujo de cada cambio: se reducen al cargarlas
+function reducirSiGrande(img, max = 2000) {
+  const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+  const k = Math.min(1, max / Math.max(w, h));
+  if (k >= 1) return img;
+  const c = document.createElement("canvas");
+  c.width = Math.round(w * k); c.height = Math.round(h * k);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
 function archivoAImagen(archivo) {
   return new Promise((resolver, rechazar) => {
     const url = URL.createObjectURL(archivo);
     const img = new Image();
-    img.onload = () => resolver(img);
+    img.onload = () => resolver(reducirSiGrande(img));
     img.onerror = () => rechazar(new Error("Imagen no válida: " + archivo.name));
     img.src = url;
   });
