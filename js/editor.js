@@ -16,6 +16,8 @@ function seleccionados() {
   return s.elementos.filter((e) => ids.includes(e.id));
 }
 // Manijas de esquina y rotación solo cuando hay un único elemento seleccionado
+// Se pueden mover y recortar las imágenes de fondo; los rectángulos de fondo quedan fijos
+function esMovible(e) { return !e.fondo || e.tipo === "imagen"; }
 function seleccionado() {
   const l = seleccionados();
   return l.length === 1 ? l[0] : null;
@@ -39,6 +41,7 @@ function distancia(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 function elementoEn(s, px, py) {
   for (let i = s.elementos.length - 1; i >= 0; i--) {
     const e = s.elementos[i];
+    if (!esMovible(e)) continue; // los rectángulos de fondo no se tocan; las imágenes de fondo sí
     const l = aLocal(e, px, py);
     if (Math.abs(l.x) <= e.w / 2 && Math.abs(l.y) <= e.h / 2) return e;
   }
@@ -111,7 +114,7 @@ function dibujarMarco(ctx, e) {
   ctx.strokeRect(-e.w / 2 - 6, -e.h / 2 - 6, e.w + 12, e.h + 12);
   ctx.setLineDash([]);
   ctx.beginPath(); ctx.moveTo(0, -e.h / 2 - 6); ctx.lineTo(0, -e.h / 2 - 46); ctx.stroke();
-  if (!e.fondo) {
+  if (esMovible(e)) {
     ctx.fillStyle = BLANCO; ctx.lineWidth = 3;
     for (const [sx, sy] of ESQUINAS) {
       ctx.beginPath(); ctx.rect(sx * e.w / 2 - 12, sy * e.h / 2 - 12, 24, 24); ctx.fill(); ctx.stroke();
@@ -426,7 +429,7 @@ function iniciarEditor() {
   lienzo.addEventListener("pointerdown", (ev) => {
     const p = coordsLienzo(ev), s = slideActual(), sel = seleccionado();
     let modo = null;
-    if (sel && !sel.fondo) {
+    if (sel && esMovible(sel)) {
       if (distancia(p, manijaRotacion(sel)) <= RADIO_MANIJA) {
         modo = { tipo: "rot", e: sel };
       } else {
@@ -452,8 +455,8 @@ function iniciarEditor() {
         } else {
           // Si el elemento ya estaba seleccionado con otros, se mueven todos juntos
           if (!ids.includes(h.id)) seleccionar(h.id);
-          if (!h.fondo) {
-            const items = seleccionados().filter((x) => !x.fondo).map((x) => ({ e: x, dx: p.x - x.x, dy: p.y - x.y }));
+          if (esMovible(h)) {
+            const items = seleccionados().filter(esMovible).map((x) => ({ e: x, dx: p.x - x.x, dy: p.y - x.y }));
             modo = { tipo: "mover", items };
           }
         }
@@ -547,6 +550,7 @@ function iniciarEditor() {
     if (!$("secEditor") || $("secEditor").hidden) return;
     if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z") { ev.preventDefault(); deshacer(); return; }
+    if (ev.key === "Escape") { seleccionar(null); refrescarTodo(); return; }
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "a") {
       // Ctrl + A selecciona todos los elementos de la lámina (menos el fondo)
       ev.preventDefault();

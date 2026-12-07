@@ -296,7 +296,7 @@ function leerBloque(div) {
   const idx = +div.querySelector('[data-campo="foto"]').value;
   const foto = (div._fotos || [])[idx];
   return {
-    foto: foto ? foto.canvas : null,
+    foto: foto ? canvasFoto(foto) : null,
     tipo: v("tipo"),
     modelo: v("modelo"),
     categoria: div.querySelector('[data-campo="categoria"]').value,
@@ -328,7 +328,8 @@ function renderFotosCorreo() {
     const item = document.createElement("div");
     item.className = "foto-item";
     const opciones = Array.from({ length: n }, (_, k) => `<option value="${k + 1}"${f.producto === k + 1 ? " selected" : ""}>Producto ${k + 1}</option>`).join("");
-    item.innerHTML = `<img src="${f.miniatura}" alt=""><span>${f.nombre}</span><select data-foto="${j}">${opciones}</select>`;
+    item.innerHTML = `<img src="${f.miniatura}" alt=""><span>${f.nombre}</span><select data-foto="${j}">${opciones}</select>` +
+      `<button type="button" class="btn-fondo${f.quitar ? " on" : ""}" data-quitar="${j}">${f.quitar ? "Sin fondo ✓" : "Quitar fondo"}</button>`;
     cont.appendChild(item);
   });
   cont.querySelectorAll("select[data-foto]").forEach((sel) => {
@@ -337,6 +338,20 @@ function renderFotosCorreo() {
       actualizarFotosBloques();
     });
   });
+  cont.querySelectorAll("button[data-quitar]").forEach((b) => {
+    b.addEventListener("click", () => {
+      const f = fotosCorreo[+b.dataset.quitar];
+      f.quitar = !f.quitar;
+      f.miniatura = miniaturaCorreo(canvasFoto(f));
+      renderFotosCorreo();
+    });
+  });
+}
+
+/* Foto lista para el correo: sin fondo solo si su opción está marcada (se procesa una vez y se guarda) */
+function canvasFoto(f) {
+  if (!f.quitar) return f.base;
+  return f.proc || (f.proc = recortarProducto(f.img, true));
 }
 
 function actualizarFotosBloques() {
@@ -370,11 +385,12 @@ async function alCambiarFotos() {
   fotosCorreo = [];
   for (let j = 0; j < archivos.length; j++) {
     try {
-      // En el correo el fondo siempre se quita (si la foto no tiene fondo uniforme, se usa tal cual)
-      const canvas = recortarProducto(await archivoAImagen(archivos[j]), true);
+      // La foto se usa tal como se sube; el fondo se quita solo si se marca en su opción
+      const img = await archivoAImagen(archivos[j]);
+      const base = recortarProducto(img, false);
       // Si hay exactamente una foto por producto, se reparten en orden; si no, quedan en el producto 1
       const producto = archivos.length === n ? j + 1 : 1;
-      fotosCorreo.push({ nombre: archivos[j].name, canvas, miniatura: miniaturaCorreo(canvas), producto });
+      fotosCorreo.push({ nombre: archivos[j].name, img, base, proc: null, quitar: false, miniatura: miniaturaCorreo(base), producto });
     } catch (err) { errorCorreo("No se pudo leer " + archivos[j].name + ": " + err.message); }
   }
   renderFotosCorreo();
