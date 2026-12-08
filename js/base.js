@@ -83,11 +83,29 @@ const ICONOS = {
   tray: '<rect x="8" y="30" width="48" height="8" rx="3"/><path d="M14 38v8h36v-8"/><path d="M20 18q12 8 24 0"/>',
   sparkle: '<path d="M32 8l4 14 14 4-14 4-4 14-4-14-14-4 14-4z"/>',
   levels: '<rect x="12" y="38" width="8" height="16"/><rect x="28" y="28" width="8" height="26"/><rect x="44" y="16" width="8" height="38"/>',
+  bell: '<path d="M18 44V30a14 14 0 0 1 28 0v14l4 6H14z"/><path d="M28 54a4 4 0 0 0 8 0M32 10v6"/>',
+  lock: '<rect x="14" y="28" width="36" height="26" rx="4"/><path d="M22 28v-8a10 10 0 0 1 20 0v8M32 38v6"/>',
+  leaf: '<path d="M14 50C14 26 28 12 52 12c0 24-14 38-38 38z"/><path d="M14 50 36 28"/>',
+  humid: '<path d="M24 10c7 10 12 17 12 24a12 12 0 0 1-24 0c0-7 5-14 12-24z"/><path d="M44 26c4 6 8 10 8 15a8 8 0 0 1-16 0c0-5 4-9 8-15z"/>',
+  shelf: '<rect x="10" y="10" width="44" height="44" rx="4"/><path d="M10 26h44M10 40h44"/>',
+  bottle: '<path d="M27 8h10v8l4 8v28a4 4 0 0 1-4 4H27a4 4 0 0 1-4-4V24l4-8z"/><path d="M23 34h18"/>',
+  meat: '<rect x="10" y="20" width="44" height="26" rx="6"/><circle cx="24" cy="33" r="4"/><circle cx="40" cy="30" r="3"/><circle cx="38" cy="39" r="2"/>',
   star: '<path d="M32 8l7 16 17 2-13 12 4 17-15-9-15 9 4-17L8 26l17-2z"/>'
 };
 const ICONO_DESPACHO = { tag: "tag", modelo: "tech", qr: "tech", tipo: "box", tech: "inverter", energia: "energy", capacidad: "expand", medidas: "ruler", peso: "scale", caja: "box", voltaje: "plug", refrigerante: "wind", contenedor: "container", potencia: "energy" };
 /* Icono según la palabra clave. Cada característica toma el primer icono de su lista que aún no se use en la lámina o el correo */
 const REGLAS_ICONOS = [
+  [/dispensador/i, ["drop"]],
+  [/alarma|aviso de puerta|puerta abierta/i, ["bell"]],
+  [/bloqueo|ni[ñn]os|child/i, ["lock"]],
+  [/humedad/i, ["humid"]],
+  [/embutid|fiambre|queso/i, ["meat"]],
+  [/verdura|vegetal|fruta/i, ["leaf"]],
+  [/botella/i, ["bottle"]],
+  [/estante|repisa|vidrio/i, ["shelf"]],
+  [/compact/i, ["ruler"]],
+  [/r[aá]pid|turbo|s[uú]per/i, ["thermo", "snow"]],
+  [/\beco\b/i, ["energy"]],
   [/cancel/i, ["power", "toaster"]],
   [/apagad|autoapag|desconect/i, ["timer", "power"]],
   [/extra[ií]ble|desmont|removib/i, ["eject"]],
@@ -122,16 +140,26 @@ const REGLAS_ICONOS = [
   [/refrig|gas/i, ["wind"]],
   [/caja|empaque|contenedor|unidades/i, ["box", "container"]]
 ];
-const POOL_ICONOS = ["tag", "tech", "container", "box", "shield", "expand", "touch", "energy", "inverter", "drop", "volume", "snow", "thermo", "wind", "plug", "scale", "ruler", "sparkle", "tray", "bulb", "power", "levels", "timer", "pot", "blender", "coffee", "steam", "gear", "waffle", "grill", "sandwich", "eject", "pan", "toaster"];
+const POOL_ICONOS = ["tag", "bell", "lock", "leaf", "humid", "shelf", "bottle", "meat", "tech", "container", "box", "shield", "expand", "touch", "energy", "inverter", "drop", "volume", "snow", "thermo", "wind", "plug", "scale", "ruler", "sparkle", "tray", "bulb", "power", "levels", "timer", "pot", "blender", "coffee", "steam", "gear", "waffle", "grill", "sandwich", "eject", "pan", "toaster"];
 function asignarIconos(textos) {
   const usados = new Set();
+  const porTexto = {}; // la misma característica lleva siempre el mismo icono
   return textos.map((t) => {
+    const n = (t || "").trim().toLowerCase();
+    if (porTexto[n]) return porTexto[n];
+    const k = elegirIcono(t, usados);
+    usados.add(k);
+    porTexto[n] = k;
+    return k;
+  });
+}
+function elegirIcono(t, usados) {
+  {
     const regla = REGLAS_ICONOS.find(([re]) => re.test(t || ""));
     let k = regla ? (regla[1].find((x) => !usados.has(x)) || regla[1][0]) : null;
     if (!k) k = POOL_ICONOS.find((x) => !usados.has(x)) || "tag";
-    usados.add(k);
     return k;
-  });
+  }
 }
 function claveIcono(texto) { return asignarIconos([texto])[0]; }
 const iconosListos = {};

@@ -142,13 +142,23 @@ function construirCorreo(cfg) {
   const fotos = cfg.productos.map((p) => p.foto);
 
   /* 1. Panel azul de la izquierda con el ambiente integrado */
-  els.push(elem("rect", { x: 0, y: 0, w: CORREO_LW, h: CORREO_H, relleno: { lineal: [0, 0, 1, 1], stops: [[0, AZUL], [1, MARINO]] }, fondo: true }));
-  if (cfg.ambiente) els.push(imagenEl(cfg.ambiente, { x: 0, y: 0, w: CORREO_LW, h: CORREO_H, fondo: true }));
-  els.push(elem("rect", { x: 0, y: 0, w: CORREO_LW, h: CORREO_H, relleno: { lineal: [0, 0, 1, 1], stops: [[0, "rgba(71,169,228,0.55)"], [1, "rgba(38,58,118,0.72)"]] }, fondo: true }));
+  if (cfg.fondoFoto) {
+    /* Solo la foto de ambiente, sin degradado azul; franja oscura abajo para leer el texto */
+    els.push(imagenEl(cfg.ambiente, { x: 0, y: 0, w: CORREO_LW, h: CORREO_H, fondo: true }));
+    els.push(elem("rect", { x: 0, y: 0, w: CORREO_LW, h: CORREO_H, relleno: { lineal: [0, 0.45, 0, 1], stops: [[0, "rgba(20,28,48,0)"], [1, "rgba(20,28,48,0.78)"]] }, fondo: true }));
+  } else {
+    els.push(elem("rect", { x: 0, y: 0, w: CORREO_LW, h: CORREO_H, relleno: { lineal: [0, 0, 1, 1], stops: [[0, AZUL], [1, MARINO]] }, fondo: true }));
+    if (cfg.ambiente) els.push(imagenEl(cfg.ambiente, { x: 0, y: 0, w: CORREO_LW, h: CORREO_H, fondo: true }));
+    els.push(elem("rect", { x: 0, y: 0, w: CORREO_LW, h: CORREO_H, relleno: { lineal: [0, 0, 1, 1], stops: [[0, "rgba(71,169,228,0.55)"], [1, "rgba(38,58,118,0.72)"]] }, fondo: true }));
+  }
 
   if (cfg.logoSMC) {
     const lw = 200, lh = lw * cfg.logoSMC.height / cfg.logoSMC.width;
     els.push(imagenEl(cfg.logoSMC, { x: 70, y: 46, w: lw, h: lh }));
+  }
+  if (cfg.logo40) {
+    const lw = 82, lh = lw * cfg.logo40.height / cfg.logo40.width;
+    els.push(imagenEl(cfg.logo40, { x: 585, y: 14, w: lw, h: lh }));
   }
   const titulo = n === 1
     ? ["CONOCE NUESTRA NUEVA " + (cfg.productos[0].tipo || cfg.productos[0].categoria || "").toUpperCase(), (cfg.productos[0].modelo || "").toUpperCase()]
@@ -164,6 +174,7 @@ function construirCorreo(cfg) {
     4: [{ cx: 180, base: 430, maxH: 175, maxW: 230 }, { cx: 520, base: 430, maxH: 175, maxW: 230 }, { cx: 180, base: 620, maxH: 175, maxW: 230 }, { cx: 520, base: 620, maxH: 175, maxW: 230 }]
   };
   cfg.productos.forEach((p, i) => {
+    if (cfg.sinPackshots) return;
     const pos = DISPOSICION[n][i];
     const ratio = p.foto.width / p.foto.height;
     const h = Math.min(pos.maxH, pos.maxW / ratio), w = h * ratio;
@@ -171,8 +182,14 @@ function construirCorreo(cfg) {
   });
 
   /* 3. Introducción (apertura, presentación y lista de productos) */
+  if (cfg.introAbajo) {
+    /* Texto en semibold al pie del panel, como en el correo side by side */
+    const lineas = lineasCorreo(cfg.intro, 600, 19, 640);
+    const alto = lineas.length * 19 * 1.55;
+    els.push(txt({ x: 40, y: 958 - alto, w: 640, texto: cfg.intro, tam: 19, peso: 600, color: BLANCO, alin: "left", lh: 1.55, sombra: true }));
+  }
   let yi = 640;
-  cfg.intro.split(/\n+/).map((p) => p.trim()).filter(Boolean).forEach((parrafo) => {
+  if (!cfg.introAbajo) cfg.intro.split(/\n+/).map((p) => p.trim()).filter(Boolean).forEach((parrafo) => {
     const lista = /^\d+\./.test(parrafo);
     const lineas = lineasCorreo(parrafo, 500, 21, 600);
     els.push(txt({ x: 70, y: yi, w: 600, texto: parrafo, tam: 21, peso: 500, color: BLANCO, alin: "left", lh: 1.55 }));
@@ -204,7 +221,7 @@ function construirCorreo(cfg) {
       const ratio = p.foto.width / p.foto.height;
       let hF = Math.min(bloque - 30, maxFoto), wF = hF * ratio;
       if (wF > 230) { wF = 230; hF = wF / ratio; }
-      const xF = CORREO_RX + 10, yF = y0 + (bloque - hF) / 2;
+      const xF = cfg.imgIzq ? CORREO_RX - 56 : CORREO_RX + 10, yF = y0 + (bloque - hF) / 2;
       els.push(elem("producto", { foto: i, x: xF, y: yF, w: wF, h: hF, sombra: true }));
       const xT = xF + wF + 14, anchoT = CORREO_RX + CORREO_RW - xT;
       const xP = xF + wF - 34, anchoP = CORREO_RX + CORREO_RW - xP; // las píldoras sí cubren el borde de la foto
