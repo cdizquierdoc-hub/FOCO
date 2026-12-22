@@ -96,6 +96,9 @@ const ICONOS = {
 const ICONO_DESPACHO = { tag: "tag", modelo: "tech", qr: "tech", tipo: "box", tech: "inverter", energia: "energy", capacidad: "expand", medidas: "ruler", peso: "scale", caja: "box", voltaje: "plug", refrigerante: "wind", contenedor: "container", potencia: "energy" };
 /* Icono según la palabra clave. Cada característica toma el primer icono de su lista que aún no se use en la lámina o el correo */
 const REGLAS_ICONOS = [
+  [/descongel/i, ["snow"]],
+  [/men[uú]s?\b/i, ["pot"]],
+  [/expr[eé]s/i, ["timer"]],
   [/intelig|smart/i, ["tech"]],
   [/vacaci/i, ["suitcase"]],
   [/huella/i, ["sparkle"]],
