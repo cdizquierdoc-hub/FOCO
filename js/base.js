@@ -90,11 +90,17 @@ const ICONOS = {
   shelf: '<rect x="10" y="10" width="44" height="44" rx="4"/><path d="M10 26h44M10 40h44"/>',
   bottle: '<path d="M27 8h10v8l4 8v28a4 4 0 0 1-4 4H27a4 4 0 0 1-4-4V24l4-8z"/><path d="M23 34h18"/>',
   meat: '<rect x="10" y="20" width="44" height="26" rx="6"/><circle cx="24" cy="33" r="4"/><circle cx="40" cy="30" r="3"/><circle cx="38" cy="39" r="2"/>',
+  suitcase: '<rect x="10" y="20" width="44" height="32" rx="5"/><path d="M24 20v-6a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v6M10 34h44"/>',
   star: '<path d="M32 8l7 16 17 2-13 12 4 17-15-9-15 9 4-17L8 26l17-2z"/>'
 };
 const ICONO_DESPACHO = { tag: "tag", modelo: "tech", qr: "tech", tipo: "box", tech: "inverter", energia: "energy", capacidad: "expand", medidas: "ruler", peso: "scale", caja: "box", voltaje: "plug", refrigerante: "wind", contenedor: "container", potencia: "energy" };
 /* Icono según la palabra clave. Cada característica toma el primer icono de su lista que aún no se use en la lámina o el correo */
 const REGLAS_ICONOS = [
+  [/intelig|smart/i, ["tech"]],
+  [/vacaci/i, ["suitcase"]],
+  [/huella/i, ["sparkle"]],
+  [/ice ?maker/i, ["snow"]],
+  [/clima|verano|invierno/i, ["levels"]],
   [/dispensador/i, ["drop"]],
   [/alarma|aviso de puerta|puerta abierta/i, ["bell"]],
   [/bloqueo|ni[ñn]os|child/i, ["lock"]],
@@ -104,7 +110,7 @@ const REGLAS_ICONOS = [
   [/botella/i, ["bottle"]],
   [/estante|repisa|vidrio/i, ["shelf"]],
   [/compact/i, ["ruler"]],
-  [/r[aá]pid|turbo|s[uú]per/i, ["thermo", "snow"]],
+  [/r[aá]pid|turbo|s[uú]per/i, ["thermo"]],
   [/\beco\b/i, ["energy"]],
   [/cancel/i, ["power", "toaster"]],
   [/apagad|autoapag|desconect/i, ["timer", "power"]],
@@ -140,7 +146,7 @@ const REGLAS_ICONOS = [
   [/refrig|gas/i, ["wind"]],
   [/caja|empaque|contenedor|unidades/i, ["box", "container"]]
 ];
-const POOL_ICONOS = ["tag", "bell", "lock", "leaf", "humid", "shelf", "bottle", "meat", "tech", "container", "box", "shield", "expand", "touch", "energy", "inverter", "drop", "volume", "snow", "thermo", "wind", "plug", "scale", "ruler", "sparkle", "tray", "bulb", "power", "levels", "timer", "pot", "blender", "coffee", "steam", "gear", "waffle", "grill", "sandwich", "eject", "pan", "toaster"];
+const POOL_ICONOS = ["tag", "suitcase", "bell", "lock", "leaf", "humid", "shelf", "bottle", "meat", "tech", "container", "box", "shield", "expand", "touch", "energy", "inverter", "drop", "volume", "snow", "thermo", "wind", "plug", "scale", "ruler", "sparkle", "tray", "bulb", "power", "levels", "timer", "pot", "blender", "coffee", "steam", "gear", "waffle", "grill", "sandwich", "eject", "pan", "toaster"];
 function asignarIconos(textos) {
   const usados = new Set();
   const porTexto = {}; // la misma característica lleva siempre el mismo icono
