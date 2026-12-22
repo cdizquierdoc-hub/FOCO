@@ -287,7 +287,7 @@ function renderPropiedades() {
     });
     const ayuda = document.createElement("p");
     ayuda.className = "ayuda";
-    ayuda.textContent = "Haz clic en un elemento para seleccionarlo y arrástralo para moverlo. Las esquinas cambian su tamaño y la manija de arriba lo rota. Doble clic en un texto para editarlo. Ctrl+Z deshace.";
+    ayuda.textContent = "Haz clic en un elemento para seleccionarlo y arrástralo para moverlo. Las esquinas cambian su tamaño y la manija de arriba lo rota. Doble clic en un texto para editarlo. Ctrl+C copia y Ctrl+V pega, también en otra lámina. Ctrl+Z deshace.";
     agregar(ayuda);
     return;
   }
@@ -417,6 +417,70 @@ function eliminarSeleccion() {
   s.elementos = s.elementos.filter((x) => !lista.includes(x));
   seleccionar(null);
   refrescarTodo();
+}
+
+/* ---------- Copiar, cortar y pegar (Ctrl+C, Ctrl+X, Ctrl+V) ----------
+   Funciona con cualquier elemento, entre láminas y entre fichas o correos mientras la página siga abierta.
+   Solo cambia la lámina que se está editando: no toca lo guardado en el historial. */
+const portapapeles = { items: [], origen: null, veces: 0 };
+
+function clonarElemento(e) {
+  const c = Object.assign({}, e);
+  delete c.id; delete c.ocultoEditor;
+  if (Array.isArray(c.pts)) c.pts = c.pts.map((q) => (Array.isArray(q) ? q.slice() : Object.assign({}, q)));
+  return c;
+}
+function copiarSeleccion() {
+  const s = slideActual(), lista = seleccionados();
+  if (!lista.length) return false;
+  const fotos = s.fotos || estado.productos;
+  // Las fotos de producto se guardan por número en cada lámina, por eso se copia también la foto
+  portapapeles.items = lista.map((e) => ({ e: clonarElemento(e), foto: e.tipo === "producto" ? (fotos[e.foto] || fotos[0]) : null }));
+  portapapeles.origen = s.nombre + "|" + editor.actual;
+  portapapeles.veces = 0;
+  return true;
+}
+/* Número que tiene la foto en la lámina; si no está, la agrega a esa lámina */
+function indiceFoto(s, foto) {
+  const i = (s.fotos || estado.productos).indexOf(foto);
+  if (i >= 0) return i;
+  s.fotos = (s.fotos || estado.productos).slice();
+  s.minis = (s.minis || estado.miniaturas).slice();
+  s.fotos.push(foto);
+  s.minis[s.fotos.length - 1] = miniaturaDe(foto);
+  return s.fotos.length - 1;
+}
+function pegar() {
+  const s = slideActual(), items = portapapeles.items;
+  if (!s || !items.length) return false;
+  guardar();
+  // En la misma lámina la copia sale un poco corrida para que se vea; en otra lámina queda en el mismo lugar
+  const aqui = s.nombre + "|" + editor.actual;
+  if (aqui !== portapapeles.origen) { portapapeles.origen = aqui; portapapeles.veces = 0; }
+  else portapapeles.veces++;
+  let dx = 40 * portapapeles.veces, dy = dx;
+  // Si quedaría fuera de la lámina (por ejemplo, de una ficha a un correo), se trae hacia adentro
+  const d = dimsSlide(s), cx = items.map((i) => i.e.x + i.e.w / 2), cy = items.map((i) => i.e.y + i.e.h / 2);
+  dx = Math.max(-Math.min(...cx), Math.min(dx, d.w - 40 - Math.max(...cx)));
+  dy = Math.max(-Math.min(...cy), Math.min(dy, d.h - 40 - Math.max(...cy)));
+  const nuevos = items.map((it) => {
+    const n = elem(it.e.tipo, clonarElemento(it.e));
+    n.x += dx; n.y += dy;
+    if (it.foto) n.foto = indiceFoto(s, it.foto);
+    return n;
+  });
+  // Los fondos se pegan encima del fondo que ya existe pero debajo de lo demás; el resto va al frente
+  const fondos = nuevos.filter((n) => n.fondo);
+  if (fondos.length) {
+    let k = 0;
+    s.elementos.forEach((x, i) => { if (x.fondo && x.tipo === "imagen") k = i + 1; });
+    s.elementos.splice(k, 0, ...fondos);
+  }
+  s.elementos.push(...nuevos.filter((n) => !n.fondo));
+  editor.selId = nuevos[nuevos.length - 1].id;
+  editor.extra = nuevos.slice(0, -1).map((n) => n.id);
+  refrescarTodo();
+  return true;
 }
 
 /* ---------- Mouse / tacto sobre el lienzo ---------- */
@@ -551,7 +615,16 @@ function iniciarEditor() {
 
   document.addEventListener("keydown", (ev) => {
     if (!$("secEditor") || $("secEditor").hidden) return;
-    if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+    const act = document.activeElement, tecla = ev.key.toLowerCase();
+    // Dentro de una casilla de texto, Ctrl+C / Ctrl+V copian y pegan texto como siempre
+    const escribe = act.tagName === "TEXTAREA" || (act.tagName === "INPUT" && !/^(checkbox|color|file|button|radio)$/.test(act.type));
+    if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && !escribe && "cxv".includes(tecla)) {
+      if (tecla === "v") { if (pegar()) ev.preventDefault(); return; }
+      if (String(window.getSelection()).trim()) return; // hay texto de la página marcado: se copia ese texto
+      if (copiarSeleccion()) { ev.preventDefault(); if (tecla === "x") { eliminarSeleccion(); portapapeles.veces = -1; } }
+      return;
+    }
+    if (/INPUT|TEXTAREA|SELECT/.test(act.tagName)) return;
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z") { ev.preventDefault(); deshacer(); return; }
     if (ev.key === "Escape") { seleccionar(null); refrescarTodo(); return; }
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "a") {
