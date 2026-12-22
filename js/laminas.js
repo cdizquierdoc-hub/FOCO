@@ -33,6 +33,17 @@ function encabezadoFicha(D) {
   return (D.tipo || "producto").toUpperCase() + " " + D.modelo;
 }
 
+/* Reparte el texto en líneas parejas (sin una palabra sola al final), con el mismo número de líneas */
+function parejo(texto, peso, tam, w) {
+  if (String(texto || "").includes("\n")) return texto;
+  fuente(MEDIR, peso, tam);
+  const n = envolver(MEDIR, texto, w).length;
+  if (n < 2) return texto;
+  let lineas = envolver(MEDIR, texto, w);
+  for (let a = w; a > w * 0.5; a -= 6) { const l = envolver(MEDIR, texto, a); if (l.length > n) break; lineas = l; }
+  return lineas.join("\n");
+}
+
 function laminaPortada(D, fi) {
   const E = [imagenEl(D.ambientes.portada, { fondo: true })];
   const tamT = Math.min(
@@ -101,22 +112,28 @@ function laminaBeneficios(D, idx, fi) {
 
   // Detalle técnico de cada característica (aquí sí cabe más texto)
   const X = 90, CW = 640, CH = 300, ys = [350, 720];
-  D.beneficios.slice(idx * 2, idx * 2 + 2).forEach((b, i) => {
+  // Las dos tarjetas usan el mismo tamaño de título y de texto
+  const dos = D.beneficios.slice(idx * 2, idx * 2 + 2), altoB = CH - 62 - 32;
+  const textoB = (b) => String(b.texto || "").includes("\n") ? b.texto : capPalabras(b.texto, 26);
+  const tamTitB = Math.min(...dos.map((b) => fit(b.titulo, 800, CW - 60, 90, 36, 26, 1.1).tam));
+  const altoTitB = (b) => fit(b.titulo, 800, CW - 60, 9999, tamTitB, tamTitB, 1.1).lineas.length * tamTitB * 1.1;
+  const tamTxB = Math.min(...dos.map((b) => fit(textoB(b), 400, CW - 60, altoB - altoTitB(b) - 14, 26, 20, 1.3).tam));
+  dos.forEach((b, i) => {
     const y = ys[i], cx = X + CW / 2;
     E.push(elem("rect", { x: X, y, w: CW, h: CH, radio: 46, relleno: BLANCO, borde: { color: AZUL, ancho: 3 } }));
     E.push(elem("circulo", { x: cx - 62, y: y - 62, w: 124, h: 124, relleno: AZUL }));
     E.push(elem("icono", { x: cx - 44, y: y - 44, w: 88, h: 88, clave: D.iconos[idx * 2 + i], color: BLANCO }));
     // Título y texto centrados en el espacio bajo el icono, con la misma separación arriba y abajo
     const topA = y + 62 + 16, AH = CH - 62 - 32;
-    const tit = fit(b.titulo, 800, CW - 60, 90, 40, 26, 1.1);
+    const tit = fit(b.titulo, 800, CW - 60, 9999, tamTitB, tamTitB, 1.1);
     const hT = tit.lineas.length * tit.tam * tit.lh;
     // Con viñetas (un modo por línea) no se recorta: cada línea es un modo
-    const tx = String(b.texto || "").includes("\n") ? b.texto : capPalabras(b.texto, 26);
-    const cu = fit(tx, 400, CW - 60, AH - hT - 14, 26, 22, 1.3);
+    const tx = textoB(b);
+    const cu = fit(tx, 400, CW - 60, 9999, tamTxB, tamTxB, 1.3);
     const hC = cu.lineas.length * cu.tam * cu.lh;
     const yT = topA + (AH - hT - 14 - hC) / 2;
-    E.push(txt({ texto: b.titulo, x: X + 30, y: yT, w: CW - 60, tam: tit.tam, peso: 800, color: AZUL, alin: "center", lh: tit.lh }));
-    E.push(txt({ texto: tx, x: X + 30, y: yT + hT + 14, w: CW - 60, tam: cu.tam, peso: 400, color: AZUL, alin: "center", lh: cu.lh }));
+    E.push(txt({ texto: parejo(b.titulo, 800, tamTitB, CW - 60), x: X + 30, y: yT, w: CW - 60, tam: tit.tam, peso: 800, color: AZUL, alin: "center", lh: tit.lh }));
+    E.push(txt({ texto: parejo(tx, 400, tamTxB, CW - 60), x: X + 30, y: yT + hT + 14, w: CW - 60, tam: cu.tam, peso: 400, color: AZUL, alin: "center", lh: cu.lh }));
   });
 
   // Cifras de características adicionales (no son las 4 principales), dos por lámina
@@ -146,22 +163,27 @@ function laminaCuatro(D, fi) {
   const s = fit(D.modelo, 600, 700, 40, 28, 20, 1.2);
   E.push(txt({ texto: D.modelo, x: 90, y: 90 + t.tam * 1.1 + 6, w: 700, tam: s.tam, peso: 600, color: AZUL, lh: 1.2 }));
 
-  const cols = [90, 460], filas = [290, 650], CW = 340, CH = 280;
-  D.beneficios.slice(0, 4).forEach((b, i) => {
+  const cols = [90, 460], filas = [310, 670], CW = 340, CH = 258;
+  // Todas las tarjetas usan el mismo tamaño de título y de texto, para que los espacios sean uniformes
+  const cuatro = D.beneficios.slice(0, 4), ANCHO = 304, ALTO = CH - 56 - 24;
+  const tamTit = Math.min(...cuatro.map((b) => fit(b.titulo, 800, ANCHO, 68, 26, 20, 1.1).tam));
+  const altoTit = (b) => fit(b.titulo, 800, ANCHO, 9999, tamTit, tamTit, 1.1).lineas.length * tamTit * 1.1;
+  const tamTx = Math.min(...cuatro.map((b) => fit(b.corto || b.texto, 400, ANCHO, ALTO - altoTit(b) - 12, 24, 18, 1.3).tam));
+  cuatro.forEach((b, i) => {
     const x = cols[i % 2], y = filas[Math.floor(i / 2)], cx = x + CW / 2;
     E.push(elem("rect", { x, y, w: CW, h: CH, radio: 40, relleno: BLANCO, borde: { color: AZUL, ancho: 3 } }));
     E.push(elem("circulo", { x: cx - 56, y: y - 56, w: 112, h: 112, relleno: AZUL }));
     E.push(elem("icono", { x: cx - 36, y: y - 36, w: 72, h: 72, clave: D.iconos[i], color: BLANCO }));
     // Título y explicación centrados en la tarjeta
-    const topA = y + 56 + 12, AH = CH - 56 - 24;
-    const tt = fit(b.titulo, 800, 280, 90, 34, 20, 1.1);
+    const topA = y + 56 + 12, AH = ALTO;
+    const tt = fit(b.titulo, 800, ANCHO, 9999, tamTit, tamTit, 1.1);
     const hT = tt.lineas.length * tt.tam * tt.lh;
     const tx = b.corto || b.texto;
-    const cu = fit(tx, 400, 280, AH - hT - 12, 26, 18, 1.3);
+    const cu = fit(tx, 400, ANCHO, 9999, tamTx, tamTx, 1.3);
     const hC = cu.lineas.length * cu.tam * cu.lh;
     const yT = topA + (AH - hT - 12 - hC) / 2;
-    E.push(txt({ texto: b.titulo, x: x + 30, y: yT, w: 280, tam: tt.tam, peso: 800, color: AZUL, alin: "center", lh: tt.lh }));
-    E.push(txt({ texto: tx, x: x + 30, y: yT + hT + 12, w: 280, tam: cu.tam, peso: 400, color: AZUL, alin: "center", lh: cu.lh }));
+    E.push(txt({ texto: parejo(b.titulo, 800, tamTit, ANCHO), x: x + 18, y: yT, w: ANCHO, tam: tt.tam, peso: 800, color: AZUL, alin: "center", lh: tt.lh }));
+    E.push(txt({ texto: parejo(tx, 400, tamTx, ANCHO), x: x + 18, y: yT + hT + 12, w: ANCHO, tam: cu.tam, peso: 400, color: AZUL, alin: "center", lh: cu.lh }));
   });
   return { nombre: NOMBRES_LAMINA[3], fondo: BLANCO, elementos: E };
 }
@@ -190,8 +212,8 @@ function laminaDespacho(D, fi) {
   const nFilas = Math.ceil(items.length / nCols);
   const separacion = 1020 / nCols;
   const columnasX = Array.from({ length: nCols }, (_, c) => 60 + c * separacion);
-  const yIni = 225, yFin = 990, altoFila = (yFin - yIni) / nFilas;
-  const ic = 62, anchoT = Math.round(separacion - ic - 40);
+  const yIni = 225, yFin = 990;
+  const ic = 62, anchoT = Math.round(separacion - ic - 26);
   // Etiqueta con "/" separado por espacios: puede partirse en dos líneas sin invadir la columna de al lado
   const etiquetaDe = (t) => String(t || "").replace(/\//g, " / ").replace(/\s+/g, " ").trim();
   const medirItem = (it, s) => {
@@ -206,19 +228,25 @@ function laminaDespacho(D, fi) {
     items.forEach((it) => {
       [[etiquetaDe(it.etiqueta), 800, 28 * s], [it.valor, 400, 24 * s]].forEach(([t, peso, tam]) => {
         fuente(MEDIR, peso, tam);
-        String(t || "").split(/\s+/).forEach((w) => { mayor = Math.max(mayor, MEDIR.measureText(w).width); });
+        String(t || "").split(String(t).includes("\n") ? "\n" : /\s+/).forEach((w) => { mayor = Math.max(mayor, MEDIR.measureText(w).width); });
       });
     });
     return mayor;
   };
   // La letra crece lo necesario para llenar la celda, sin pasar del alto de fila ni del ancho de columna
   let escalaD = 3;
-  while (escalaD > 1 && (items.some((it) => medirItem(it, escalaD).h > altoFila - 56) || anchoPalabra(escalaD) > anchoT)) escalaD -= 0.05;
+  // Cada fila mide lo que ocupa su dato más alto y la separación entre filas es siempre la misma
+  const altosFila = (s) => Array.from({ length: nFilas }, (_, f) => Math.max(...items.slice(f * nCols, f * nCols + nCols).map((it) => medirItem(it, s).h)));
+  const sumar = (l) => l.reduce((t, v) => t + v, 0);
+  while (escalaD > 0.9 && (sumar(altosFila(escalaD)) + (nFilas - 1) * 40 > yFin - yIni || anchoPalabra(escalaD) > anchoT)) escalaD -= 0.05;
+  const altosF = altosFila(escalaD), huecoF = Math.min(90, (yFin - yIni - sumar(altosF)) / Math.max(1, nFilas - 1));
+  const ySup = yIni + (yFin - yIni - sumar(altosF) - huecoF * (nFilas - 1)) / 2;
+  const yFila = altosF.map((_, f) => ySup + sumar(altosF.slice(0, f)) + huecoF * f);
   const tamE = 28 * escalaD, tamV = 24 * escalaD;
   items.forEach((item, i) => {
     const x = columnasX[i % nCols], fila = Math.floor(i / nCols);
     const m = medirItem(item, escalaD);
-    const y = yIni + fila * altoFila;
+    const y = yFila[fila];
     E.push(elem("icono", { x, y: y + tamE * 0.5 - ic / 2, w: ic, h: ic, clave: ICONO_DESPACHO[item.icono] || claveIcono(item.etiqueta), color: AZUL }));
     E.push(txt({ texto: etiquetaDe(item.etiqueta), x: x + ic + 20, y, w: anchoT, tam: tamE, peso: 800, color: AZUL, lh: 1.12 }));
     E.push(txt({ texto: item.valor, x: x + ic + 20, y: y + m.altoE + 6, w: anchoT, tam: tamV, peso: 400, color: AZUL, lh: 1.2 }));
